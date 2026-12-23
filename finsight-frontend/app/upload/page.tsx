@@ -3,7 +3,8 @@
 import { useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useStore } from '@/lib/store'
-import { analyzeDocument, validateDocument, PSX_SECTORS } from '@/lib/api'
+import { analyzeDocument, validateDocument, fetchDemoAnalysis, PSX_SECTORS } from '@/lib/api'
+import { CheckCircle2, FileText, PlayCircle, Sparkles, UploadCloud, X, XCircle } from 'lucide-react'
 
 const LOADING_STEPS = [
   ['Parsing PDF...', 'PyMuPDF + pdfplumber → financial pages & tables'],
@@ -26,6 +27,8 @@ export default function UploadPage() {
   const [loadingStep, setLoadingStep] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [validateMsg, setValidateMsg] = useState<string | null>(null)
+  const [validateOk, setValidateOk] = useState(true)
+  const [demoLoading, setDemoLoading] = useState(false)
 
   // ── Drag & Drop ──────────────────────────────────────────────────────────────
   const onDragOver = useCallback((e: React.DragEvent) => {
@@ -38,6 +41,7 @@ export default function UploadPage() {
   const runValidation = useCallback(async (f: File) => {
     setValidateMsg('Checking PDF structure…')
     const v = await validateDocument(f)
+    setValidateOk(v.valid)
     if (v.valid) {
       const pages = (v as { financial_pages?: number }).financial_pages
       setValidateMsg(
@@ -99,6 +103,23 @@ export default function UploadPage() {
     }
   }
 
+  const handleDemo = async () => {
+    setError(null)
+    setDemoLoading(true)
+    try {
+      const result = await fetchDemoAnalysis()
+      setAnalysis(result, result.metadata.company_name, result.metadata.sector)
+      router.push('/results')
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error && err.message.startsWith('Demo')
+          ? err.message
+          : 'Could not reach the backend. Start it with `python app.py` in the finsight folder, then retry.',
+      )
+      setDemoLoading(false)
+    }
+  }
+
   // ── Loading screen ───────────────────────────────────────────────────────────
   if (isLoading) {
     return (
@@ -110,7 +131,7 @@ export default function UploadPage() {
           borderRadius: '50%',
         }} className="animate-spin-slow" />
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 14, color: 'var(--text2)' }}>
+          <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text1)' }} role="status">
             {LOADING_STEPS[loadingStep][0]}
           </div>
           <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 11, color: 'var(--text3)', marginTop: 6 }}>
@@ -153,6 +174,10 @@ export default function UploadPage() {
           onDragLeave={onDragLeave}
           onDrop={onDrop}
           onClick={() => !file && fileInputRef.current?.click()}
+          onKeyDown={e => { if (!file && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fileInputRef.current?.click() } }}
+          role={file ? undefined : 'button'}
+          tabIndex={file ? -1 : 0}
+          aria-label={file ? undefined : 'Choose an annual report PDF'}
           style={{
             border: `1.5px dashed ${isDragging ? 'var(--accent)' : 'var(--border2)'}`,
             borderRadius: 16,
@@ -165,23 +190,25 @@ export default function UploadPage() {
         >
           {file ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', maxWidth: 400, margin: '0 auto' }}>
-              <div style={{ fontSize: 32, color: 'var(--accent)' }}>⬛</div>
+              <FileText size={30} color="var(--accent)" aria-hidden />
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 500, fontSize: 14 }}>{file.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'IBM Plex Mono, monospace', marginTop: 2 }}>
+                <div className="num" style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
                   {(file.size / 1024).toFixed(1)} KB
                 </div>
               </div>
               <button
-                onClick={e => { e.stopPropagation(); setFile(null) }}
-                style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: 18, padding: 4 }}
+                onClick={e => { e.stopPropagation(); setFile(null); setValidateMsg(null) }}
+                aria-label="Remove file"
+                className="btn"
+                style={{ width: 34, height: 34, padding: 0 }}
               >
-                ✕
+                <X size={16} aria-hidden />
               </button>
             </div>
           ) : (
             <>
-              <div style={{ fontSize: 38, color: 'var(--text3)', marginBottom: 14 }}>↑</div>
+              <UploadCloud size={36} color="var(--text3)" strokeWidth={1.5} aria-hidden style={{ display: 'block', margin: '0 auto 12px' }} />
               <div style={{ fontFamily: 'Syne, sans-serif', fontSize: 17, fontWeight: 600, marginBottom: 6 }}>
                 Drop your annual report here
               </div>
@@ -197,12 +224,13 @@ export default function UploadPage() {
         </div>
 
         {/* Form fields */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginTop: 20 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <label style={{ fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text3)', fontFamily: 'IBM Plex Mono, monospace' }}>
-              Company Name
+            <label htmlFor="company" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text2)' }}>
+              Company name
             </label>
             <input
+              id="company"
               value={companyName}
               onChange={e => setCompanyName(e.target.value)}
               placeholder="e.g. Engro Corporation"
@@ -220,10 +248,11 @@ export default function UploadPage() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <label style={{ fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text3)', fontFamily: 'IBM Plex Mono, monospace' }}>
-              PSX Sector
+            <label htmlFor="sector" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text2)' }}>
+              PSX sector
             </label>
             <select
+              id="sector"
               value={sector}
               onChange={e => setSector(e.target.value)}
               style={{
@@ -247,17 +276,17 @@ export default function UploadPage() {
         </div>
 
         {validateMsg && !error && (
-          <div style={{
+          <div role="status" style={{
             marginTop: 16,
-            background: 'rgba(0,229,160,0.06)',
-            border: '1px solid rgba(0,229,160,0.2)',
+            background: validateOk ? 'rgba(0,229,160,0.06)' : 'rgba(245,166,35,0.08)',
+            border: `1px solid ${validateOk ? 'rgba(0,229,160,0.2)' : 'rgba(245,166,35,0.25)'}`,
             borderRadius: 10,
             padding: '10px 14px',
-            fontSize: 12,
-            color: 'var(--accent)',
-            fontFamily: 'IBM Plex Mono, monospace',
+            fontSize: 13,
+            color: validateOk ? 'var(--accent)' : 'var(--amber)',
+            display: 'flex', alignItems: 'center', gap: 8,
           }}>
-            ✓ {validateMsg}
+            <CheckCircle2 size={16} aria-hidden /> {validateMsg}
           </div>
         )}
 
@@ -269,11 +298,11 @@ export default function UploadPage() {
             border: '1px solid rgba(255,77,77,0.2)',
             borderRadius: 10,
             padding: '10px 14px',
-            fontSize: 12,
+            fontSize: 13,
             color: 'var(--danger)',
-            fontFamily: 'IBM Plex Mono, monospace',
+            display: 'flex', alignItems: 'center', gap: 8,
           }}>
-            ✕ {error}
+            <XCircle size={16} aria-hidden /> {error}
           </div>
         )}
 
@@ -300,8 +329,21 @@ export default function UploadPage() {
             transition: 'all 0.2s',
           }}
         >
-          ⚡ Run Financial Analysis
+          <Sparkles size={18} aria-hidden /> Run financial analysis
         </button>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '28px 0 0', color: 'var(--text3)', fontSize: 12 }}>
+          <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+          no report to hand?
+          <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+        </div>
+        <button className="btn" onClick={handleDemo} disabled={demoLoading} style={{ width: '100%', marginTop: 16, height: 44 }}>
+          <PlayCircle size={18} aria-hidden />
+          {demoLoading ? 'Loading demo…' : 'Explore a demo company'}
+        </button>
+        <p style={{ fontSize: 12, color: 'var(--text3)', textAlign: 'center', margin: '10px 0 0' }}>
+          A fictional cement company with two years of statements. No PDF or API key needed.
+        </p>
       </div>
     </div>
   )

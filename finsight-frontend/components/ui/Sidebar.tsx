@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { checkBackendHealth } from '@/lib/api';
+import { LayoutDashboard, Upload, type LucideIcon } from 'lucide-react';
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -29,7 +30,7 @@ export default function Sidebar() {
   const statusLabel = backendStatus === 'online' ? 'backend online' : backendStatus === 'offline' ? 'backend offline' : 'checking...';
 
   return (
-    <aside style={{
+    <aside className="app-sidebar" style={{
       width: 220,
       minWidth: 220,
       background: 'var(--surface)',
@@ -57,24 +58,21 @@ export default function Sidebar() {
           FinSight
         </div>
         <div style={{
-          fontSize: 10,
+          fontSize: 12,
           color: 'var(--text3)',
-          fontFamily: 'IBM Plex Mono, monospace',
-          marginTop: 2,
-          letterSpacing: 1,
-          textTransform: 'uppercase',
+          marginTop: 4,
         }}>
           PSX Financial Intelligence
         </div>
       </div>
 
       {/* Internal Core Navigation Links */}
-      <nav style={{ padding: '12px 10px', flex: 1 }}>
-        <div style={{ fontSize: 9, letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--text3)', fontFamily: 'IBM Plex Mono, monospace', padding: '8px 10px 4px' }}>
+      <nav className="app-nav" style={{ padding: '12px 10px', flex: 1 }}>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text3)', padding: '8px 10px 4px' }}>
           Workspace
         </div>
 
-        <NavItem href="/upload" active={pathname === '/upload'} icon="▲">
+        <NavItem href="/upload" active={pathname === '/upload'} icon={Upload}>
           New Analysis
         </NavItem>
 
@@ -82,17 +80,17 @@ export default function Sidebar() {
         <NavItem
           href="/results"
           active={pathname === '/results'}
-          icon="◈"
+          icon={LayoutDashboard}
           disabled={!result || !result.metadata}
         >
           Results
         </NavItem>
 
-        <div style={{ fontSize: 9, letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--text3)', fontFamily: 'IBM Plex Mono, monospace', padding: '16px 10px 4px' }}>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text3)', padding: '16px 10px 4px' }}>
           System
         </div>
 
-        <div style={{ padding: '8px 10px', fontSize: 12, color: 'var(--text3)', fontFamily: 'IBM Plex Mono, monospace', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div role="status" style={{ padding: '8px 10px', fontSize: 13, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 6 }}>
           <div style={{
             width: 6, height: 6,
             borderRadius: '50%',
@@ -103,24 +101,6 @@ export default function Sidebar() {
         </div>
       </nav>
 
-      {/* Footer Benchmark Tracker Indicator Status Space */}
-      <div style={{ padding: '12px 10px', borderTop: '1px solid var(--border)' }}>
-        <div style={{
-          background: 'rgba(0,229,160,0.08)',
-          border: '1px solid rgba(0,229,160,0.2)',
-          borderRadius: 10,
-          padding: '8px 12px',
-          fontSize: 11,
-          color: 'var(--accent)',
-          fontFamily: 'IBM Plex Mono, monospace',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-        }}>
-          <div style={{ width: 6, height: 6, background: 'var(--accent)', borderRadius: '50%' }} className="animate-pulse-dot" />
-          PSX Market Data
-        </div>
-      </div>
     </aside>
   );
 }
@@ -134,7 +114,7 @@ function NavItem({
 }: {
   href: string;
   active: boolean;
-  icon: string;
+  icon: LucideIcon;
   disabled?: boolean;
   children: React.ReactNode;
 }) {
@@ -155,16 +135,17 @@ function NavItem({
     fontFamily: 'DM Sans, sans-serif',
   };
 
+  const Icon = icon;
   if (disabled) return (
-    <div style={style}>
-      <span style={{ fontSize: 12 }}>{icon}</span>
+    <div style={style} aria-disabled="true" title="Run an analysis first">
+      <Icon size={16} aria-hidden />
       {children}
     </div>
   );
 
   return (
-    <Link href={href} style={style}>
-      <span style={{ fontSize: 12 }}>{icon}</span>
+    <Link href={href} style={style} aria-current={active ? 'page' : undefined}>
+      <Icon size={16} aria-hidden />
       {children}
     </Link>
   );

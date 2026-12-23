@@ -9,6 +9,10 @@ export interface BackendMetadata {
   extraction_confidence: number | null;
   extraction_date: string;
   notes: string | null;
+  prior_period?: string | null;
+  unit?: string;
+  currency?: string;
+  is_demo?: boolean;
 }
 
 export interface DataQuality {
@@ -20,7 +24,7 @@ export interface DataQuality {
   has_prior_period: boolean;
   insufficient_data: boolean;
   extracted_fields_count?: number;
-  extraction_mode?: 'text' | 'vision';
+  extraction_mode?: 'text' | 'vision' | 'demo';
   vision_pages?: number;
 }
 
@@ -51,6 +55,50 @@ export interface AnalysisResult {
   ratios_prior?: FinancialRatios | null;
   red_flags: RedFlag[];
   summary?: string;
+  scores?: Scores;
+  financials?: { current: FinancialPeriod; prior: FinancialPeriod | null };
+}
+
+export type ZZone = 'safe' | 'grey' | 'distress' | 'insufficient_data';
+
+export interface HealthScore {
+  score: number | null;
+  grade: 'A' | 'B' | 'C' | 'D' | 'E' | null;
+  categories: Record<'liquidity' | 'profitability' | 'leverage' | 'efficiency', number | null>;
+  ratios_used: number;
+  flag_penalty: number;
+}
+
+export interface AltmanZ {
+  score: number | null;
+  zone: ZZone;
+  components: Record<string, number>;
+  missing_inputs: string[];
+}
+
+export interface DuPont {
+  net_margin: number | null;
+  asset_turnover: number | null;
+  equity_multiplier: number | null;
+  roe: number | null;
+  driver: string | null;
+}
+
+export interface Scores {
+  health: HealthScore;
+  health_prior: HealthScore | null;
+  altman_z: AltmanZ;
+  altman_z_prior: AltmanZ | null;
+  dupont: DuPont;
+}
+
+export interface FinancialPeriod {
+  reporting_period: string;
+  unit: string;
+  currency: string;
+  income_statement: Record<string, number | null>;
+  balance_sheet: Record<string, number | null>;
+  cash_flow: Record<string, number | null>;
 }
 
 export interface UploadFormState {

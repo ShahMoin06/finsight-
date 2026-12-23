@@ -21,11 +21,16 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+# Modules import each other as top-level packages (core.*, models.*, utils.*),
+# so make this folder importable whether run as a script or with `python -m`.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from core.pdf_parser import parse_annual_report
 from core.llm_extractor import extract_financials
 from core.ratio_engine import compute_ratios
 from core.red_flag_engine import detect_red_flags
 from core.summary_generator import generate_summary
+from core.scoring import altman_z, dupont, health_score
 from utils.validator import GroundTruthValidator
 
 logging.basicConfig(
@@ -104,6 +109,11 @@ def run_analysis(
             "current": current_ratios.__dict__,
             "prior": prior_ratios.__dict__ if prior_ratios else None,
         },
+        "scores": {
+            "health": health_score(current_ratios, high_flags=red_flags.high_count).to_dict(),
+            "altman_z": altman_z(financials.current_period).to_dict(),
+            "dupont": dupont(current_ratios).to_dict(),
+        },
         "red_flags": {
             "high_count": red_flags.high_count,
             "medium_count": red_flags.medium_count,
@@ -161,7 +171,7 @@ def main():
     analyse_cmd.add_argument("--company", required=True, help="Company name")
     analyse_cmd.add_argument("--sector", default=None, help="PSX sector (optional)")
     analyse_cmd.add_argument("--output", default="results/", help="Output directory")
-    analyse_cmd.add_argument("--api-key", default=None, help="Anthropic API key (or set ANTHROPIC_API_KEY)")
+    analyse_cmd.add_argument("--api-key", default=None, help="Gemini API key (or set GEMINI_API_KEY)")
 
     # ── validate subcommand ───────────────────────────────────────────────
     validate_cmd = subparsers.add_parser("validate", help="Validate extraction accuracy")

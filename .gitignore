@@ -8,8 +8,9 @@ venv/
 .venv/
 env/
 
-# Outputs
-results/
+# Outputs (anchored: a bare `results/` also hid finsight-frontend/app/results/)
+/results/
+/finsight/results/
 
 # Webpack & Next.js
 node_modules/
@@ -29,5 +30,8 @@ instance/
 # OS Files
 .DS_Store
 Thumbs.db
-# file i dont want to commit
-file
+# Runtime artefacts
+*.log
+uploads/
+.pytest_cache/
+*.tsbuildinfo

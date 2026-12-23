@@ -1,12 +1,13 @@
 'use client'
 
+import { AlertTriangle } from 'lucide-react'
 import { DataQuality } from '@/types'
 
 interface Props {
   company: string
   dataQuality?: DataQuality
   extractionNotes?: string | null
-  onOpenNarrative: () => void
+  onOpenNarrative?: () => void
   onNewAnalysis: () => void
 }
 
@@ -47,7 +48,7 @@ export default function ExtractionTriage({
         fontSize: 24,
         marginBottom: 20,
       }}>
-        ◇
+        <AlertTriangle size={24} color="var(--amber)" aria-hidden />
       </div>
 
       <h2 style={{
@@ -133,7 +134,7 @@ export default function ExtractionTriage({
       )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-        <button
+        {onOpenNarrative && <button
           type="button"
           onClick={onOpenNarrative}
           style={{
@@ -148,8 +149,8 @@ export default function ExtractionTriage({
             cursor: 'pointer',
           }}
         >
-          Open Strategic Narrative →
-        </button>
+          Read the commentary anyway
+        </button>}
         <button
           type="button"
           onClick={onNewAnalysis}
@@ -164,7 +165,7 @@ export default function ExtractionTriage({
             cursor: 'pointer',
           }}
         >
-          ← Upload different PDF
+          Upload a different PDF
         </button>
       </div>
     </div>
