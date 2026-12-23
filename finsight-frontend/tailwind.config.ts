@@ -26,7 +26,7 @@ module.exports = {
         border2: 'rgba(255,255,255,0.12)',
         text1: '#e8eaf2',
         text2: '#8b92a8',
-        text3: '#555e72',
+        text3: '#7d869c',
       },
     },
   },

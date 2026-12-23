@@ -1,4 +1,4 @@
-import { AnalysisResult, FinancialRatios, RedFlag, BackendNarrativeReports } from '@/types'
+import { AnalysisResult, FinancialRatios, RedFlag, BackendNarrativeReports, Scores } from '@/types'
 
 const FLASK_BASE = process.env.NEXT_PUBLIC_FLASK_URL || 'http://127.0.0.1:5000/api/v1';
 
@@ -52,6 +52,13 @@ function normalizeAnalysisPayload(raw: Record<string, unknown>): AnalysisResult 
   return raw as unknown as AnalysisResult
 }
 
+/** Full analysis of the built-in fictional company: works with no PDF and no API key. */
+export async function fetchDemoAnalysis(): Promise<AnalysisResult> {
+  const res = await fetch(`${FLASK_BASE}/demo`, { cache: 'no-store' })
+  if (!res.ok) throw new Error(`Demo unavailable (server returned ${res.status})`)
+  return normalizeAnalysisPayload(await res.json())
+}
+
 export async function analyzeDocument(
   file: File,
   companyName: string,
@@ -82,7 +89,8 @@ export async function downloadReport(
   ratios: FinancialRatios,
   redFlags: RedFlag[],
   narrativeReports?: BackendNarrativeReports,
-  summary?: string
+  summary?: string,
+  scores?: Scores
 ): Promise<Blob> {
   const res = await fetch(`${FLASK_BASE}/report`, {
     method: 'POST',
@@ -94,6 +102,7 @@ export async function downloadReport(
       red_flags: redFlags,
       narrative_reports: narrativeReports,
       summary,
+      scores,
     }),
   })
 
@@ -113,8 +122,9 @@ export async function validateDocument(file: File): Promise<{ valid: boolean; me
     body: formData,
   })
 
-  if (!res.ok) return { valid: false, message: 'Validation failed' }
-  return res.json()
+  const body = await res.json().catch(() => null)
+  if (!body) return { valid: false, message: 'Validation failed: backend did not respond' }
+  return body
 }
 
 export function countComputedRatios(ratios?: FinancialRatios): number {

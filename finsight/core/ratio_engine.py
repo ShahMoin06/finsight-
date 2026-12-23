@@ -130,20 +130,31 @@ def compute_ratios(period) -> ComputedRatios:
         ratios.roe                 = _pct(getattr(inc, 'profit_after_tax', None),    getattr(bs, 'total_equity', None))
 
         # ── Leverage / Solvency ──────────────────────────────────────────────
-        st_borrowings = getattr(bs, 'short_term_borrowings', None) or 0.0
-        lt_debt = getattr(bs, 'long_term_debt', None) or 0.0
-        curr_portion = getattr(bs, 'current_portion_long_term_debt', None) or 0.0
-        
-        total_debt = st_borrowings + lt_debt + curr_portion
+        # Total debt is only known if at least one debt line was extracted.
+        # (Treating "nothing extracted" as zero debt would wrongly rate the
+        # company as debt-free and mark leverage Healthy.)
+        debt_lines = [
+            getattr(bs, 'short_term_borrowings', None),
+            getattr(bs, 'long_term_debt', None),
+            getattr(bs, 'current_portion_long_term_debt', None),
+        ]
+        total_debt = (
+            sum(v for v in debt_lines if v is not None)
+            if any(v is not None for v in debt_lines) else None
+        )
 
         ratios.debt_to_equity   = _div(total_debt, getattr(bs, 'total_equity', None))
         ratios.debt_to_assets   = _div(total_debt, getattr(bs, 'total_assets', None))
+
+        # PSX reports often omit an EBIT line; rebuild it as PBT + finance costs.
         finance_costs = getattr(inc, 'finance_costs', None)
+        finance_costs = abs(finance_costs) if finance_costs is not None else None
         ebit = getattr(inc, 'ebit', None)
-        if finance_costs is not None and finance_costs > 0:
+        pbt = getattr(inc, 'profit_before_tax', None)
+        if ebit is None and pbt is not None and finance_costs is not None:
+            ebit = pbt + finance_costs
+        if finance_costs:
             ratios.interest_coverage = _div(ebit, finance_costs)
-        elif finance_costs is not None and finance_costs <= 0:
-            ratios.interest_coverage = None
         ratios.equity_multiplier = _div(getattr(bs, 'total_assets', None), getattr(bs, 'total_equity', None))
 
         # ── Efficiency ───────────────────────────────────────────────────────
